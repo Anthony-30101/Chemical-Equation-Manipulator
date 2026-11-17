@@ -5,6 +5,20 @@ from chempy import Substance
 from drafter import *
 from dataclasses import dataclass
 
+set_website_title("Chemical Equation Manipulator")
+set_site_information(
+    author="Anthony Alessi",
+    description="Takes in products and reactants, balances them, \
+and gives options to find a value, the limiting reactant, and the percent yield.",
+    sources=["Drafter", "University of Delaware", "Chatgpt."],
+    planning=["https://github.com/Anthony-30101/Chemical-Equation-Manipulator/blob/main/ComSci%20Final%20Project%200.pdf",
+              "https://github.com/Anthony-30101/Chemical-Equation-Manipulator/blob/main/CS1%20Final%20Project%201_%20Design%20(1).docx"],
+    links=["https://github.com/Anthony-30101/Chemical-Equation-Manipulator"]
+)
+hide_debug_information()
+set_website_framed(False)
+
+
 #dataclasses
 @dataclass
 class Compound:
