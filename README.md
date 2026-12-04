@@ -1,6 +1,8 @@
 
 
-https://github.com/user-attachments/assets/fab2e15d-4f2b-4a2c-bbd3-fb4ba9b7145b
+
+https://github.com/user-attachments/assets/bc874160-41a9-4f61-8708-c5f9efd2b66d
+
 
 # drafter-deployment-template-v1
 Your first Drafter website!
