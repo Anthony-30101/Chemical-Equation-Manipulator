@@ -5,6 +5,7 @@ from chempy import Substance
 from drafter import *
 from dataclasses import dataclass
 
+#set_website_style("magick")
 set_website_title("Chemical Equation Manipulator")
 set_site_information(
     author="Anthony Alessi",
@@ -17,7 +18,6 @@ and gives options to find a value, the limiting reactant, and the percent yield.
 )
 hide_debug_information()
 set_website_framed(False)
-
 
 #dataclasses
 @dataclass
@@ -47,10 +47,18 @@ def index(state: State) -> Page:
     return Page(state,
                 [
                  Header("Chemical Equation Manipulator"),
+                 "\n",
                  state.equation,
+                 "\n",
+                 "First balance the equation, then find the values, and finally use either find the percent yield or limiting reactant",
+                 "\n",
                  Button("balance equation", "balance"),
+                 "\n",
                  Button("find value", "find_value"),
-                 Button("percent yield", "percent_yield")
+                 "\n",
+                 Button("percent yield", "percent_yield"),
+                 "\n",
+                 Button("limiting reactant", "limiting_reactant")
                  ])
 assert_equal(
     index(State([], [], "", [])).content[1],
@@ -82,6 +90,29 @@ assert_equal(show_equation(
     [])),
     "2 H2O ->2 H2 +1 O2 ")
 
+#helper function for textboxes
+def get_compound_list(state: State) -> list[str]:
+    """
+    Gets all compounds in the equation into a list.
+    Args:
+        state (State): holds the chemical equation and masses.
+    Returns:
+        List(str): all the elements in the state combined into a list
+    """
+    compounds = []
+
+    for compound in state.compound_reactant:
+        compounds.append(compound.element)
+
+    for compound in state.compound_product:
+        compounds.append(compound.element)
+
+    return compounds
+assert_equal(get_compound_list(State(
+    [Compound("H2", 2), Compound("O2", 1)],
+    [Compound("H2O", 2)],
+    "2 H2 + 1 O2 -> 2 H2O",
+    [])), ["H2", "O2", "H2O"])
 #balancing functions
 @route
 def balance(state: State) -> Page:
@@ -93,7 +124,9 @@ def balance(state: State) -> Page:
         Page: containing a button to continue and text boxes for the inputs
     """
     return Page(state, [
-        "Separate reactants with spaces",
+        "Type the compounds by the chemical symbols",
+        "\n",
+        "separate reactants with spaces",
         TextBox("reactants"),
         "\n",
         "Separate Products with spaces",
@@ -182,13 +215,18 @@ def find_value(state: State) -> Page:
         Page: a page with 2 textboxes and a button
     """
     return Page(state, [
+        state.equation,
+        "\n"
         "what mass in grams",
+        "\n",
         TextBox("mass"),
         "\n",
         "what compound",
-        TextBox("compound"),
+        "\n",
+        SelectBox("compound", get_compound_list(state)),
         "\n",
         Button("Find", "find"),
+        "\n",
         Button("return", "index")
         ])
 assert_equal(
@@ -279,12 +317,17 @@ def percent_yield(state: State) -> Page:
     """
     return Page(state, [
         "what compound's yield do you want?",
-        TextBox("chemical"),
+        "\n",
+        state.equation,
+        "\n",
+        SelectBox("chemical", get_compound_list(state)),
         "\n",
         "what is the actual yield of this compound?",
+        "\n",
         TextBox("mass"),
         "\n",
         Button("calculate", "calculate_percent_yield"),
+        "\n",
         Button("return", "index")
         ])
 assert_equal(
@@ -336,6 +379,109 @@ assert_equal(
         "9.0075"
     ).content[1],
     "50.0"
+)
+
+@route
+def limiting_reactant(state: State) -> Page:
+    """
+    Allows the user to enter the mass of each reactant.
+    """
+    if not state.compound_reactant:
+        return error(state, "Balance an equation first")
+
+    reactant_names = []
+    for reactant in state.compound_reactant:
+        reactant_names.append(reactant.element)
+
+    return Page(state, [
+        "Enter the masses of your reactants in grams.\n Use spaces to separate masses",
+        "Enter them in this order: " + ", ".join(reactant_names),
+        TextBox("masses"),
+        Button("Find limiting reactant", "calculate_limiting_reactant"),
+        Button("return", "index")
+    ])
+@route
+def calculate_limiting_reactant(state: State, masses: str) -> Page:
+    """
+    Finds the limiting reactant using the available masses.
+
+    Args:
+        state: Contains the balanced chemical equation.
+        masses: Masses of reactants separated by spaces.
+
+    Returns:
+        Page: Displays the limiting reactant and mole ratios.
+    """
+
+    # Make sure an equation has been balanced
+    if not state.compound_reactant:
+        return error(state, "Balance an equation first")
+
+    # Separate the masses
+    mass_list = masses.split()
+
+    # Make sure there is one mass per reactant
+    if len(mass_list) != len(state.compound_reactant):
+        return error(state, "Enter one mass for each reactant")
+
+    # Convert masses to floats
+    try:
+        mass_list = [float(mass) for mass in mass_list]
+
+        for mass in mass_list:
+            if mass <= 0:
+                return error(state, "Masses must be positive")
+
+    except ValueError:
+        return error(state, "Masses must be numbers")
+
+    # Calculate the mole ratios
+    mole_ratios = []
+
+    for reactant, mass in zip(state.compound_reactant, mass_list):
+
+        # Convert grams to moles
+        moles = mass / get_molar_mass(reactant.element)
+
+        # Divide by the balanced coefficient
+        ratio = moles / reactant.coefficient
+
+        mole_ratios.append(ratio)
+
+    # Find the smallest mole ratio
+    smallest_ratio = min(mole_ratios)
+
+    # Find the limiting reactant
+    limiting = []
+
+    for reactant, ratio in zip(state.compound_reactant, mole_ratios):
+        if abs(ratio - smallest_ratio) < 1e-10:
+            limiting.append(reactant.element)
+
+    # Display the results
+    results = []
+
+    for reactant, ratio in zip(state.compound_reactant, mole_ratios):
+        results.append(
+            reactant.element + ": " + str(ratio)
+        )
+
+    return Page(state, [
+        "Limiting reactant:",
+        ", ".join(limiting),
+        Button("return", "index")
+    ])
+assert_equal(
+    calculate_limiting_reactant(
+        State(
+            [Compound("H2", 2), Compound("O2", 1)],
+            [Compound("H2O", 2)],
+            "2 H2 + 1 O2 -> 2 H2O",
+            []
+        ),
+        "10 10"
+    ).content[1],
+    "O2"
 )
 #general error equation
 @route
